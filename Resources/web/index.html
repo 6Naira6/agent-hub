@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Agent Hub">
+<meta name="theme-color" content="#0A0C10">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="xterm.css">
+<link rel="stylesheet" href="app.css">
+<title>Agent Hub</title>
+</head>
+<body>
+  <!-- Pairing -->
+  <section id="pair" class="screen" hidden>
+    <div class="pair-box">
+      <div class="brand"><span class="diamond">◆</span> agent<span class="dot">·</span>hub</div>
+      <p class="muted">Pair this phone with Agent Hub on your Mac.<br>On the Mac: <b>remote → pair a phone</b>.</p>
+      <label>code<input id="pair-code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="XXXX-XXXX"></label>
+      <label>this device<input id="pair-name" maxlength="60" spellcheck="false"></label>
+      <button id="pair-go" class="primary">pair</button>
+      <p id="pair-msg" class="msg"></p>
+    </div>
+  </section>
+
+  <!-- Main -->
+  <section id="main" class="screen" hidden>
+    <header class="top">
+      <div class="brand"><span class="diamond">◆</span> agent<span class="dot">·</span>hub</div>
+      <div id="host" class="muted small"></div>
+      <div id="conn" class="conn" title="connection"></div>
+      <button id="new-btn" class="icon-btn" aria-label="new agent">＋</button>
+    </header>
+    <div id="banner" class="banner" hidden>
+      <span>Mac unreachable. Check that Tailscale is on, on both devices.</span>
+      <button id="banner-retry">retry</button>
+    </div>
+    <div id="alert" class="alert" hidden></div>
+    <div id="ptr" class="ptr" hidden>release to refresh</div>
+
+    <div id="tab-agents" class="tab">
+      <div id="agents"></div>
+    </div>
+
+    <div id="tab-chats" class="tab" hidden>
+      <div class="search"><span>&gt;</span><input id="chat-q" placeholder="search chats" spellcheck="false" autocapitalize="off"></div>
+      <div id="chat-filter" class="chips"></div>
+      <div id="chats"></div>
+    </div>
+
+    <div id="tab-usage" class="tab" hidden>
+      <div id="usage"></div>
+      <button id="usage-refresh" class="ghost wide">refresh usage</button>
+    </div>
+
+    <div id="tab-more" class="tab" hidden>
+      <div class="card">
+        <div class="label">this phone</div>
+        <p class="muted small">Paired with <b id="more-host"></b>. Forgetting removes this phone's access; you'll need a new code from the Mac to pair again.</p>
+        <button id="forget" class="danger wide">forget this phone</button>
+      </div>
+      <p class="muted small center">Tip: Share → Add to Home Screen to open Agent Hub like an app.</p>
+    </div>
+
+    <nav class="tabs">
+      <button data-tab="agents" class="on">agents</button>
+      <button data-tab="chats">chats</button>
+      <button data-tab="usage">usage</button>
+      <button data-tab="more">···</button>
+    </nav>
+  </section>
+
+  <!-- Terminal -->
+  <section id="term" class="screen" hidden>
+    <header class="term-top">
+      <button id="back" class="icon" aria-label="back">‹</button>
+      <div class="term-title">
+        <div id="t-name"></div>
+        <div id="t-sub" class="muted small"></div>
+      </div>
+      <button id="t-zoom" class="icon small-text" aria-label="text size">Aa</button>
+      <button id="t-action" class="pill"></button>
+      <button id="t-restart" class="icon" aria-label="restart">↻</button>
+    </header>
+    <div id="t-wrap"><div id="t-host"></div></div>
+    <div id="t-idle" class="t-idle" hidden>
+      <p id="t-idle-msg" class="muted"></p>
+      <button id="t-start" class="primary">start</button>
+    </div>
+    <footer class="term-bottom">
+      <div id="t-options" class="options" hidden></div>
+      <div class="keys">
+        <button data-key="esc">esc</button>
+        <button data-key="tab">tab</button>
+        <button data-key="up">↑</button>
+        <button data-key="down">↓</button>
+        <button data-key="left">←</button>
+        <button data-key="right">→</button>
+        <button data-key="ctrlc">^C</button>
+        <button data-key="y">y</button>
+        <button data-key="n">n</button>
+        <button data-key="enter">⏎</button>
+      </div>
+      <form id="t-form" class="compose">
+        <textarea id="t-input" rows="1" placeholder="message the agent…" spellcheck="true" autocapitalize="sentences"></textarea>
+        <button type="submit" class="primary" aria-label="send">↑</button>
+      </form>
+    </footer>
+  </section>
+
+  <!-- New agent -->
+  <section id="new" class="screen" hidden>
+    <header class="term-top">
+      <button id="new-back" class="icon" aria-label="back">‹</button>
+      <div class="term-title"><div>new agent</div><div class="muted small">starts on your Mac right away</div></div>
+    </header>
+    <div class="tab new-form">
+      <div class="label-s">tool</div>
+      <div id="new-tools" class="chips wrap"></div>
+      <div class="label-s">folder</div>
+      <input id="new-folder" placeholder="~/path/to/project" spellcheck="false" autocapitalize="off" autocorrect="off">
+      <div id="new-folders" class="folder-list"></div>
+      <label id="new-cmd-wrap" hidden>command<input id="new-cmd" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="e.g. aider --model sonnet"></label>
+      <label>name (optional)<input id="new-name" maxlength="40" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="folder-tool"></label>
+      <button id="new-go" class="primary wide">create and start</button>
+      <p id="new-msg" class="msg"></p>
+    </div>
+  </section>
+
+  <div id="sheet" class="sheet" hidden><div class="sheet-box"><p id="sheet-msg"></p><div id="sheet-actions"></div></div></div>
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="xterm.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

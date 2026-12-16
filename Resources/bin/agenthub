@@ -1,0 +1,87 @@
+#!/bin/zsh
+# agenthub — talk to your Agent Hub team from inside an agent's shell.
+emulate -L zsh
+setopt no_nomatch
+
+usage() {
+  cat <<'HELP'
+agenthub — work with your Agent Hub team (subagents are set by lines in the Flow tab)
+
+  agenthub list                     your subagents and what they're doing
+  agenthub ask <name> "<task>"      send a task; waits up to 5 min and prints the answer
+  agenthub inbox                    answers that arrived after an ask timed out
+  agenthub read <name>              a subagent's current screen
+  agenthub reply "<answer>"         (for subagents) answer whoever asked you
+
+Long text can come from stdin:  ... | agenthub ask <name> -
+HELP
+}
+
+if [[ -z "$AGENTHUB_AGENT" || -z "$AGENTHUB_KEY" ]]; then
+  echo "agenthub: run this inside an agent started by Agent Hub." >&2; exit 2
+fi
+
+# finish <http-status> <body>
+finish() { print -r -- "${2%$'\n'}"; [[ $1 == 2* ]] && exit 0 || exit 1 }
+
+# Through the socket. Returns 7 when the socket can't be reached (e.g. inside a sandbox).
+via_socket() { # method path to bodyfile
+  [[ -n "$AGENTHUB_SOCK" && -S "$AGENTHUB_SOCK" ]] || return 7
+  local out code rc
+  out=$(/usr/bin/curl -sS --unix-socket "$AGENTHUB_SOCK" --max-time 330 -X "$1" \
+        -H "X-Agent: $AGENTHUB_AGENT" -H "X-Key: $AGENTHUB_KEY" -H "X-To: $3" \
+        -H "Content-Type: text/plain" --data-binary @"$4" -w $'\n%{http_code}' "http://hub$2" 2>/dev/null)
+  rc=$?
+  (( rc == 7 || rc == 6 )) && return 7
+  (( rc != 0 )) && { echo "agenthub: could not reach Agent Hub (curl $rc)." >&2; exit 2; }
+  code=${out##*$'\n'}
+  finish "$code" "${out%$'\n'*}"
+}
+
+# Through files in the spool folder (works where sockets are blocked but temp files are not).
+via_spool() { # method path to bodyfile
+  [[ -n "$AGENTHUB_SPOOL" && -d "$AGENTHUB_SPOOL" ]] || { echo "agenthub: Agent Hub isn't running." >&2; exit 2; }
+  local id="$$-$RANDOM$RANDOM" len
+  len=$(wc -c < "$4" | tr -d ' ')
+  local req="$AGENTHUB_SPOOL/$id.req" resp="$AGENTHUB_SPOOL/$id.resp"
+  {
+    printf '%s %s HTTP/1.1\r\nX-Agent: %s\r\nX-Key: %s\r\nX-To: %s\r\nContent-Type: text/plain\r\nContent-Length: %s\r\n\r\n' \
+      "$1" "$2" "$AGENTHUB_AGENT" "$AGENTHUB_KEY" "$3" "$len"
+    cat "$4"
+  } > "$req.tmp" && mv "$req.tmp" "$req" || { echo "agenthub: could not write to $AGENTHUB_SPOOL" >&2; exit 2; }
+  local waited=0
+  while [[ ! -f "$resp" ]]; do
+    sleep 0.2; (( waited += 1 ))
+    if (( waited > 1650 )); then rm -f "$req"; echo "agenthub: Agent Hub did not answer." >&2; exit 2; fi
+  done
+  local content; content=$(<"$resp"); rm -f "$resp"
+  local first=${content%%$'\r\n'*}
+  local code=${${(s: :)first}[2]}
+  finish "$code" "${content#*$'\r\n\r\n'}"
+}
+
+call() { # method path to [body from stdin when 4th arg is "stdin"]
+  local tmp; tmp=$(mktemp "${AGENTHUB_SPOOL:-${TMPDIR:-/tmp}}/body.XXXXXX.tmp" 2>/dev/null || mktemp)
+  if [[ $4 == stdin ]]; then cat > "$tmp"; else : > "$tmp"; fi
+  trap "rm -f '$tmp'" EXIT
+  via_socket "$1" "$2" "$3" "$tmp"
+  via_spool "$1" "$2" "$3" "$tmp"
+}
+
+text_arg() { # the text argument, or stdin when it's "-" or missing
+  if [[ $# -eq 0 || "$1" == "-" ]]; then cat; else print -r -- "$*"; fi
+}
+
+cmd=${1:-help}; (( $# )) && shift
+case $cmd in
+  list|ls)   call GET /list "" ;;
+  inbox)     call GET /inbox "" ;;
+  read)      [[ -n "$1" ]] || { usage >&2; exit 2; }
+             call GET /read "$1" ;;
+  ask)       [[ -n "$1" ]] || { usage >&2; exit 2; }
+             name=$1; shift
+             text_arg "$@" | call POST /ask "$name" stdin ;;
+  reply)     text_arg "$@" | call POST /reply "" stdin ;;
+  help|-h|--help) usage ;;
+  *)         echo "agenthub: unknown command '$cmd'" >&2; usage >&2; exit 2 ;;
+esac

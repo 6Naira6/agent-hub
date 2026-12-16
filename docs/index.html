@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Hub — one window for all your coding agents</title>
+<meta name="description" content="A native macOS app to run Codex, Claude Code, Antigravity, Copilot and any CLI agent side by side: real terminals, chat history, usage meters, agent teams and a phone remote.">
+<meta property="og:title" content="Agent Hub">
+<meta property="og:description" content="One window for all your coding agents. Native macOS, free and open source.">
+<meta property="og:image" content="assets/icon.png">
+<meta name="theme-color" content="#0A0C10">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<style>
+:root{
+  --bg:#0A0C10;--panel:#0E1116;--raised:#141922;--hover:#182030;--line:#1E2530;
+  --text:#D7DEE8;--dim:#8089A0;--faint:#4C5566;
+  --green:#4ADE80;--yellow:#F5C451;--red:#F87171;
+  --codex:#5EEAD4;--claude:#F0936A;--agy:#7AA7FF;--copilot:#C4A1FF;--custom:#F5C451;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+code,kbd,pre,.mono{font-family:var(--mono)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+
+/* nav */
+nav{position:sticky;top:0;z-index:10;background:rgba(10,12,16,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:28px;height:60px}
+.brand{display:flex;align-items:center;gap:10px;font:600 15px var(--mono);letter-spacing:.02em}
+.brand img{width:28px;height:28px;border-radius:7px}
+.brand b{color:var(--green);font-weight:600}
+nav .links{display:flex;gap:22px;margin-left:auto;font:13px var(--mono);color:var(--dim)}
+nav .links a:hover{color:var(--text)}
+.gh{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border:1px solid var(--line);border-radius:8px;font:13px var(--mono);color:var(--text)}
+.gh:hover{background:var(--raised)}
+.gh svg{width:16px;height:16px;fill:currentColor}
+
+/* hero */
+.hero{position:relative;padding:88px 0 40px;text-align:center}
+.hero:before{content:"";position:absolute;inset:-200px 0 auto 0;height:700px;z-index:-1;
+  background:radial-gradient(600px 300px at 50% 30%,rgba(74,222,128,.10),transparent 70%),
+             radial-gradient(500px 260px at 20% 60%,rgba(122,167,255,.08),transparent 70%),
+             radial-gradient(500px 260px at 80% 60%,rgba(240,147,106,.08),transparent 70%)}
+.prompt{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font:12.5px var(--mono);color:var(--dim)}
+.prompt .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green)}
+h1{font:700 clamp(38px,6.4vw,68px)/1.05 var(--sans);letter-spacing:-.035em;margin:26px auto 20px;max-width:860px}
+h1 .grad{background:linear-gradient(90deg,var(--codex),var(--agy) 35%,var(--copilot) 65%,var(--claude));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:19px;color:var(--dim);max-width:640px;margin:0 auto}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:34px 0 14px}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:13px 22px;border-radius:10px;font:600 15px var(--mono);border:1px solid var(--line);transition:transform .15s,background .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn.primary{background:var(--green);color:#06210f;border-color:var(--green)}
+.btn.primary:hover{background:#6ee79a}
+.btn.ghost{background:var(--panel)}
+.btn.ghost:hover{background:var(--raised)}
+.btn svg{width:18px;height:18px;fill:currentColor}
+.fine{font:12.5px var(--mono);color:var(--faint)}
+.chips{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:30px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:8px;background:var(--panel);border:1px solid var(--line);font:13px var(--mono);color:var(--dim)}
+.chip i{width:8px;height:8px;border-radius:2px;display:inline-block}
+
+/* app window mockup */
+.window{margin:56px auto 0;max-width:1040px;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden;
+  box-shadow:0 40px 120px -30px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.02) inset;text-align:left}
+.titlebar{height:38px;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--line);background:#0c0f14}
+.titlebar i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.titlebar .t{margin:0 auto;font:12px var(--mono);color:var(--faint);transform:translateX(-30px)}
+.app{display:grid;grid-template-columns:230px 1fr;min-height:430px}
+.side{border-right:1px solid var(--line);padding:14px 10px;font:12.5px var(--mono);display:flex;flex-direction:column;gap:2px}
+.side h6{font:600 10.5px var(--mono);color:var(--faint);letter-spacing:.12em;text-transform:uppercase;padding:10px 10px 6px}
+.ag{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:7px;color:var(--dim)}
+.ag.on{background:var(--raised);color:var(--text)}
+.ag .s{width:7px;height:7px;border-radius:50%;flex:none}
+.ag .tag{margin-left:auto;font-size:10.5px;padding:1px 6px;border-radius:4px;background:var(--bg);color:var(--faint)}
+.ag.old{opacity:.45}
+.meter{margin-top:auto;padding:12px 10px 4px;border-top:1px solid var(--line)}
+.meter .row{display:flex;justify-content:space-between;color:var(--faint);font-size:11px;margin-top:6px}
+.bar{height:5px;border-radius:3px;background:var(--bg);margin-top:5px;overflow:hidden}
+.bar b{display:block;height:100%;border-radius:3px}
+.main{display:flex;flex-direction:column;min-width:0}
+.head{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line);font:13px var(--mono)}
+.head .pill{font-size:11px;padding:2px 8px;border-radius:5px;background:rgba(240,147,106,.12);color:var(--claude)}
+.head .st{margin-left:auto;color:var(--green);font-size:12px}
+.term{flex:1;padding:18px 20px;font:13px/1.7 var(--mono);color:#C9D1DD;background:var(--bg);white-space:pre-wrap;overflow:hidden}
+.term .p{color:var(--claude)} .term .g{color:var(--green)} .term .d{color:var(--faint)} .term .y{color:var(--yellow)} .term .b{color:var(--agy)} .term .c{color:var(--codex)}
+.cursor{display:inline-block;width:8px;height:15px;background:var(--text);vertical-align:-2px;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+/* sections */
+section{padding:100px 0;scroll-margin-top:40px}
+.kicker{font:600 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--green)}
+h2{font:700 clamp(30px,4vw,44px)/1.12 var(--sans);letter-spacing:-.03em;margin:12px 0 16px}
+.sub{color:var(--dim);font-size:18px;max-width:620px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:48px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:26px;transition:border-color .2s,transform .2s}
+.card:hover{border-color:#2a3342;transform:translateY(-2px)}
+.ico{width:38px;height:38px;border-radius:9px;display:grid;place-items:center;background:var(--raised);font:600 16px var(--mono);margin-bottom:18px}
+.card h3{font:600 17px var(--sans);margin-bottom:8px}
+.card p{color:var(--dim);font-size:14.5px}
+.split{display:grid;grid-template-columns:1fr 1.15fr;gap:56px;align-items:center}
+.split.rev{grid-template-columns:1.15fr 1fr}
+.split>*,.steps>*,.grid>*{min-width:0}
+.list{list-style:none;margin-top:26px;display:grid;gap:14px}
+.list li{display:flex;gap:12px;color:var(--dim);font-size:15.5px}
+.list li:before{content:"›";font:700 16px var(--mono);color:var(--green);flex:none}
+.list b{color:var(--text);font-weight:600}
+
+/* flow canvas */
+.canvas{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;
+  background:var(--bg) radial-gradient(circle,#1c2330 1px,transparent 1.3px) 0 0/20px 20px}
+.canvas svg{display:block;width:100%;height:auto}
+.canvas .bar2{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel);font:12px var(--mono);color:var(--dim)}
+.canvas .bar2 .go{margin-left:auto;color:var(--green);border:1px solid rgba(74,222,128,.35);padding:3px 9px;border-radius:6px}
+.flowline{stroke-dasharray:6 6;animation:dash 1.2s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-12}}
+pre.cmd{margin-top:28px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;font-size:13px;line-height:1.75;overflow-x:auto;color:#C9D1DD}
+pre.cmd .d{color:var(--faint)} pre.cmd .g{color:var(--green)} pre.cmd .p{color:var(--claude)}
+
+/* phone */
+.phone{width:290px;margin:0 auto;border-radius:44px;padding:12px;background:#1a1f28;border:1px solid #2a3140;box-shadow:0 40px 100px -30px rgba(0,0,0,.9)}
+.screen{border-radius:34px;background:var(--bg);overflow:hidden;min-height:560px;font:12.5px var(--mono);position:relative}
+.notch{width:96px;height:26px;border-radius:14px;background:#000;margin:10px auto 6px}
+.ph{padding:8px 18px 14px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.ph b{font-size:15px}
+.ph .live{margin-left:auto;font-size:10.5px;color:var(--green)}
+.pr{display:flex;align-items:center;gap:10px;padding:13px 18px;border-bottom:1px solid var(--line)}
+.pr .s{width:8px;height:8px;border-radius:50%}
+.pr small{display:block;color:var(--faint);font-size:10.5px}
+.pr .w{margin-left:auto;font-size:10.5px;padding:2px 7px;border-radius:5px}
+.preview{margin:14px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel);font-size:11px;line-height:1.6;color:var(--dim)}
+.opts{display:flex;gap:6px;margin-top:10px}
+.opts span{flex:1;text-align:center;padding:7px 0;border-radius:7px;background:var(--raised);color:var(--text);font-size:11px}
+.opts span:first-child{background:rgba(74,222,128,.14);color:var(--green)}
+.ask{position:absolute;left:12px;right:12px;bottom:14px;display:flex;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--faint)}
+.ask span{margin-left:auto;color:var(--green)}
+
+/* install */
+.steps{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:44px}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:26px}
+.step h3{font:600 17px var(--sans);margin-bottom:14px;display:flex;align-items:center;gap:10px}
+.step h3 span{font:600 12px var(--mono);color:var(--green);border:1px solid rgba(74,222,128,.35);border-radius:6px;padding:2px 7px}
+.step ol{padding-left:20px;color:var(--dim);display:grid;gap:8px;font-size:15px}
+.step ol b{color:var(--text)}
+.step pre{margin-top:6px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:14px 16px;font-size:13px;line-height:1.75;overflow-x:auto}
+.step pre .d{color:var(--faint)}
+kbd{font-size:12px;padding:1px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--raised);color:var(--text)}
+.req{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+
+/* faq */
+details{border-bottom:1px solid var(--line);padding:20px 0}
+summary{cursor:pointer;list-style:none;font:600 17px var(--sans);display:flex;justify-content:space-between;gap:20px}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";font:400 22px var(--mono);color:var(--faint);line-height:1}
+details[open] summary:after{content:"–"}
+details p{color:var(--dim);margin-top:12px;max-width:760px}
+
+footer{border-top:1px solid var(--line);padding:40px 0 60px;color:var(--faint);font:13px var(--mono)}
+footer .wrap{display:flex;gap:20px;flex-wrap:wrap;align-items:center}
+footer .r{margin-left:auto;display:flex;gap:18px}
+footer a:hover{color:var(--text)}
+
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.flowline,.cursor{animation:none}}
+
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr 1fr}
+  .split,.split.rev{grid-template-columns:minmax(0,1fr);gap:40px}
+  .split.rev .phonecol{order:2}
+  .steps{grid-template-columns:minmax(0,1fr)}
+  nav .links{display:none}
+  nav .gh{margin-left:auto}
+}
+@media (max-width:640px){
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .app{grid-template-columns:1fr}
+  .side{display:none}
+  section{padding:72px 0}
+  .hero{padding-top:56px}
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#"><img src="assets/icon.png" alt="">agent<b>hub</b></a>
+    <div class="links">
+      <a href="#features">features</a>
+      <a href="#flow">flow</a>
+      <a href="#remote">remote</a>
+      <a href="#install">install</a>
+      <a href="#faq">faq</a>
+    </div>
+    <a class="gh js-repo" href="#">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      GitHub
+    </a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="prompt"><span class="dot"></span>native macOS · free · open source</span>
+    <h1>One window for <span class="grad">all your coding agents</span>.</h1>
+    <p class="lead">Run Codex, Claude Code, Antigravity, Copilot and any other CLI agent side by side in real terminals. Pick up old chats, watch your usage, wire agents into teams and check on them from your phone.</p>
+    <div class="cta">
+      <a class="btn primary js-download" href="#install">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a1 1 0 011 1v9.59l3.3-3.3a1 1 0 111.4 1.42l-5 5a1 1 0 01-1.4 0l-5-5a1 1 0 111.4-1.42l3.3 3.3V4a1 1 0 011-1zM5 19h14a1 1 0 110 2H5a1 1 0 110-2z"/></svg>
+        Download for Mac
+      </a>
+      <a class="btn ghost js-repo" href="#">View source</a>
+    </div>
+    <p class="fine">macOS 13 or later · Apple silicon</p>
+
+    <div class="chips">
+      <span class="chip"><i style="background:var(--codex)"></i>codex</span>
+      <span class="chip"><i style="background:var(--claude)"></i>claude code</span>
+      <span class="chip"><i style="background:var(--agy)"></i>antigravity</span>
+      <span class="chip"><i style="background:var(--copilot)"></i>copilot</span>
+      <span class="chip"><i style="background:var(--custom)"></i>any CLI</span>
+    </div>
+
+    <div class="window reveal" role="img" aria-label="The Agent Hub window: a sidebar of agents and a live terminal">
+      <div class="titlebar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span class="t">Agent Hub</span></div>
+      <div class="app">
+        <aside class="side">
+          <h6>agents</h6>
+          <div class="ag on"><span class="s" style="background:var(--green);box-shadow:0 0 8px var(--green)"></span>api-refactor<span class="tag" style="color:var(--claude)">claude</span></div>
+          <div class="ag"><span class="s" style="background:var(--yellow)"></span>test-writer<span class="tag" style="color:var(--codex)">codex</span></div>
+          <div class="ag"><span class="s" style="background:var(--green)"></span>ui-polish<span class="tag" style="color:var(--agy)">agy</span></div>
+          <div class="ag"><span class="s" style="background:var(--faint)"></span>docs-bot<span class="tag" style="color:var(--copilot)">copilot</span></div>
+          <h6>recent chats</h6>
+          <div class="ag old"><span class="s" style="background:var(--claude)"></span>fix login redirect</div>
+          <div class="ag old"><span class="s" style="background:var(--codex)"></span>migrate to postgres</div>
+          <h6>views</h6>
+          <div class="ag">▦ chats</div>
+          <div class="ag">⇄ flow</div>
+          <div class="ag">◉ remote</div>
+          <div class="meter">
+            <div class="row"><span>claude · 5h</span><span>42%</span></div>
+            <div class="bar"><b style="width:42%;background:var(--green)"></b></div>
+            <div class="row"><span>codex · week</span><span>71%</span></div>
+            <div class="bar"><b style="width:71%;background:var(--yellow)"></b></div>
+          </div>
+        </aside>
+        <div class="main">
+          <div class="head">api-refactor <span class="pill">claude</span><span style="color:var(--faint)">~/code/shop-api</span><span class="st">● working</span></div>
+<div class="term"><span class="p">&gt;</span> split the orders service into its own module and keep the tests green
+
+<span class="d">●</span> Reading <span class="b">src/orders/service.ts</span> <span class="d">(412 lines)</span>
+<span class="d">●</span> Created <span class="b">src/orders/module.ts</span>
+<span class="d">●</span> Updated 6 imports across <span class="b">src/</span>
+<span class="d">●</span> Running <span class="y">npm test</span>
+
+  <span class="g">✓</span> orders › creates an order <span class="d">(18 ms)</span>
+  <span class="g">✓</span> orders › refunds a payment <span class="d">(11 ms)</span>
+  <span class="g">✓</span> checkout › applies discount codes <span class="d">(9 ms)</span>
+
+  <span class="g">Tests: 48 passed</span>, 48 total
+
+<span class="d">●</span> Asking subagent <span class="c">test-writer</span> to cover the new module…
+<span class="cursor"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <div class="reveal">
+      <span class="kicker">// features</span>
+      <h2>Your agents, all in one place.</h2>
+      <p class="sub">Agent Hub doesn't replace the tools you already use. It runs them for you, in real terminals, and keeps track of what they're doing.</p>
+    </div>
+    <div class="grid">
+      <div class="card reveal"><div class="ico" style="color:var(--green)">&gt;_</div><h3>Real terminals</h3><p>Each agent runs its own CLI in a native terminal, so every key, color and prompt works the way it does in Terminal. Switch agents from the sidebar without losing your place.</p></div>
+      <div class="card reveal"><div class="ico" style="color:var(--claude)">↺</div><h3>Chat history</h3><p>Finds your past Codex, Claude Code, Antigravity and Copilot chats and lets you reopen any of them in its original folder. Recent ones show under each agent, slightly dimmed.</p></div>
+      <div class="card reveal"><div class="ico" style="color:var(--yellow)">%</div><h3>Usage meters</h3><p>See how much of your plan's limits you've used, per tool, at the bottom of the sidebar. Meters turn yellow, then red, as you get close.</p></div>
+      <div class="card reveal"><div class="ico" style="color:var(--agy)">⇄</div><h3>Agent teams</h3><p>Draw lines between agents on a canvas to make subagents. A lead can hand out tasks and collect the answers with one shell command.</p></div>
+      <div class="card reveal"><div class="ico" style="color:var(--copilot)">◉</div><h3>Phone remote</h3><p>Open a web page on your phone to see every agent, read its screen, answer its questions and send it new instructions, from anywhere.</p></div>
+      <div class="card reveal"><div class="ico" style="color:var(--codex)">⌂</div><h3>Stays on your Mac</h3><p>No account, no cloud, no tracking. Your chats and settings never leave your machine; the remote only works for phones you pair yourself.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="flow" style="background:linear-gradient(180deg,transparent,rgba(122,167,255,.035) 40%,transparent)">
+  <div class="wrap split">
+    <div class="reveal">
+      <span class="kicker">// flow</span>
+      <h2>Design agent teams like a flowchart.</h2>
+      <p class="sub">Drag agents onto the canvas and draw a line from a lead to its subagents. Press start team and the lead knows who it can delegate to.</p>
+      <ul class="list">
+        <li><span>The lead hands out work with <b><code>agenthub ask</code></b> and gets each answer back in its own terminal.</span></li>
+        <li><span>Subagents that are stopped get <b>started automatically</b>; busy ones get the task once they're free.</span></li>
+        <li><span>Agent Hub <b>never types over a question</b>, like "trust this folder?", that's waiting for you.</span></li>
+        <li><span>Mix tools freely: a Claude lead with Codex and Copilot helpers works fine.</span></li>
+      </ul>
+    </div>
+    <div class="reveal">
+      <div class="canvas">
+        <div class="bar2">⇄ <span style="color:var(--text)">release team</span> · 4 agents · 3 lines <span class="go">▶ start team</span></div>
+        <svg viewBox="0 0 560 340" role="img" aria-label="A flow with one lead agent linked to three subagents">
+          <defs>
+            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7AA7FF"/></marker>
+          </defs>
+          <g fill="none" stroke="#7AA7FF" stroke-width="2" opacity=".85">
+            <path class="flowline" d="M222 170 C 290 170, 290 62, 352 62" marker-end="url(#ar)"/>
+            <path class="flowline" d="M222 170 C 290 170, 290 170, 352 170" marker-end="url(#ar)"/>
+            <path class="flowline" d="M222 170 C 290 170, 290 278, 352 278" marker-end="url(#ar)"/>
+          </g>
+          <g font-family="ui-monospace,SF Mono,Menlo,monospace">
+            <!-- lead -->
+            <rect x="32" y="128" width="190" height="84" rx="11" fill="#141922" stroke="#F0936A" stroke-opacity=".7"/>
+            <circle cx="50" cy="150" r="4.5" fill="#4ADE80"/>
+            <text x="62" y="154" fill="#D7DEE8" font-size="14" font-weight="600">release-lead</text>
+            <rect x="48" y="166" width="52" height="18" rx="4" fill="#0A0C10"/><text x="55" y="179" fill="#4ADE80" font-size="10.5">lead·3</text>
+            <rect x="106" y="166" width="50" height="18" rx="4" fill="#0A0C10"/><text x="113" y="179" fill="#F0936A" font-size="10.5">claude</text>
+            <text x="48" y="201" fill="#4C5566" font-size="10.5">~/code/shop · working</text>
+            <circle cx="222" cy="170" r="6" fill="#0A0C10" stroke="#7AA7FF" stroke-width="2"/>
+            <!-- subs -->
+            <g>
+              <rect x="356" y="24" width="176" height="76" rx="11" fill="#141922" stroke="#1E2530"/>
+              <circle cx="374" cy="46" r="4.5" fill="#F5C451"/>
+              <text x="386" y="50" fill="#D7DEE8" font-size="13.5" font-weight="600">test-writer</text>
+              <rect x="372" y="60" width="34" height="18" rx="4" fill="#0A0C10"/><text x="378" y="73" fill="#8089A0" font-size="10.5">sub</text>
+              <rect x="412" y="60" width="46" height="18" rx="4" fill="#0A0C10"/><text x="419" y="73" fill="#5EEAD4" font-size="10.5">codex</text>
+              <text x="372" y="92" fill="#4C5566" font-size="10.5">working</text>
+            </g>
+            <g>
+              <rect x="356" y="132" width="176" height="76" rx="11" fill="#141922" stroke="#1E2530"/>
+              <circle cx="374" cy="154" r="4.5" fill="#4ADE80"/>
+              <text x="386" y="158" fill="#D7DEE8" font-size="13.5" font-weight="600">changelog</text>
+              <rect x="372" y="168" width="34" height="18" rx="4" fill="#0A0C10"/><text x="378" y="181" fill="#8089A0" font-size="10.5">sub</text>
+              <rect x="412" y="168" width="58" height="18" rx="4" fill="#0A0C10"/><text x="419" y="181" fill="#C4A1FF" font-size="10.5">copilot</text>
+              <text x="372" y="200" fill="#4C5566" font-size="10.5">idle</text>
+            </g>
+            <g>
+              <rect x="356" y="240" width="176" height="76" rx="11" fill="#141922" stroke="#1E2530"/>
+              <circle cx="374" cy="262" r="4.5" fill="#4C5566"/>
+              <text x="386" y="266" fill="#D7DEE8" font-size="13.5" font-weight="600">screenshots</text>
+              <rect x="372" y="276" width="34" height="18" rx="4" fill="#0A0C10"/><text x="378" y="289" fill="#8089A0" font-size="10.5">sub</text>
+              <rect x="412" y="276" width="34" height="18" rx="4" fill="#0A0C10"/><text x="419" y="289" fill="#7AA7FF" font-size="10.5">agy</text>
+              <text x="372" y="308" fill="#4C5566" font-size="10.5">stopped</text>
+            </g>
+          </g>
+        </svg>
+      </div>
+<pre class="cmd"><span class="d"># inside the lead's terminal</span>
+<span class="p">$</span> agenthub list
+<span class="d">NAME          TOOL     STATUS</span>
+test-writer   codex    working
+changelog     copilot  idle
+screenshots   agy      stopped
+<span class="p">$</span> agenthub ask changelog "draft release notes for v2.4"
+<span class="g">## v2.4 — orders module, faster checkout, 3 bug fixes…</span></pre>
+    </div>
+  </div>
+</section>
+
+<section id="remote">
+  <div class="wrap split rev">
+    <div class="phonecol reveal">
+      <div class="phone" role="img" aria-label="The phone remote page listing agents, with one asking a question">
+        <div class="screen">
+          <div class="notch"></div>
+          <div class="ph"><b>agent hub</b><span class="live">● live</span></div>
+          <div class="pr"><span class="s" style="background:var(--green)"></span><div>api-refactor<small>claude · working</small></div><span class="w" style="background:rgba(74,222,128,.12);color:var(--green)">3m</span></div>
+          <div class="pr"><span class="s" style="background:var(--yellow)"></span><div>test-writer<small>codex · needs you</small></div><span class="w" style="background:rgba(245,196,81,.14);color:var(--yellow)">ask</span></div>
+          <div class="pr"><span class="s" style="background:var(--green)"></span><div>ui-polish<small>antigravity · idle</small></div></div>
+          <div class="pr"><span class="s" style="background:var(--faint)"></span><div>docs-bot<small>copilot · stopped</small></div></div>
+          <div class="preview">
+            <span style="color:var(--codex)">test-writer</span> wants to run:<br>
+            <span style="color:var(--text)">npm install --save-dev vitest</span>
+            <div class="opts"><span>1 · yes</span><span>2 · always</span><span>3 · no</span></div>
+          </div>
+          <div class="ask">tell test-writer…<span>send ↑</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="reveal">
+      <span class="kicker">// remote</span>
+      <h2>Your agents, in your pocket.</h2>
+      <p class="sub">Agent Hub serves a small web page you can add to your phone's home screen. No App Store app needed.</p>
+      <ul class="list">
+        <li><span>See every agent's status and <b>read its screen</b> live.</span></li>
+        <li><span><b>Tap an answer</b> when an agent asks for permission, or type new instructions.</span></li>
+        <li><span>Start and stop agents while you're away from your desk.</span></li>
+        <li><span>Works from anywhere over <b>Tailscale</b>; each phone pairs once with a code shown on your Mac.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <div class="reveal">
+      <span class="kicker">// install</span>
+      <h2>Get started in a minute.</h2>
+      <p class="sub">Agent Hub runs the agent CLIs you already have installed. Install at least one of them first, and sign in to it once in Terminal.</p>
+    </div>
+    <div class="steps">
+      <div class="step reveal">
+        <h3><span>A</span>Download the app</h3>
+        <ol>
+          <li>Download <b>Agent-Hub.zip</b> from the <a class="js-releases" href="#" style="color:var(--green)">latest release</a>.</li>
+          <li>Unzip it and drag <b>Agent Hub</b> into <b>Applications</b>.</li>
+          <li>Open it. The app isn't signed with a paid Apple developer ID, so the first time macOS blocks it: go to <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>. You only do this once.</li>
+        </ol>
+      </div>
+      <div class="step reveal">
+        <h3><span>B</span>Build it yourself</h3>
+        <p style="color:var(--dim);font-size:15px">Needs only Apple's Command Line Tools, no Xcode:</p>
+<pre><span class="d"># once</span>
+xcode-select --install
+
+git clone <span class="js-clone">https://github.com/you/agent-hub.git</span>
+cd agent-hub
+./build.sh          <span class="d"># → build/Agent Hub.app</span>
+./build.sh test     <span class="d"># run the tests</span></pre>
+      </div>
+    </div>
+    <div class="req reveal">
+      <span class="chip"><i style="background:var(--green)"></i>macOS 13 Ventura or later</span>
+      <span class="chip"><i style="background:var(--green)"></i>Apple silicon (M1 or newer)</span>
+      <span class="chip"><i style="background:var(--yellow)"></i>at least one agent CLI installed</span>
+      <span class="chip"><i style="background:var(--agy)"></i>Tailscale for the phone remote (optional)</span>
+    </div>
+  </div>
+</section>
+
+<section id="faq" style="padding-top:20px">
+  <div class="wrap" style="max-width:860px">
+    <div class="reveal">
+      <span class="kicker">// faq</span>
+      <h2>Questions</h2>
+    </div>
+    <details class="reveal"><summary>Does it come with the agents, or an AI model?</summary><p>No. Agent Hub is a manager for agent CLIs you install yourself (like <code>codex</code>, <code>claude</code>, <code>agy</code> or <code>copilot</code>). It uses your existing accounts and plans for each one, and never sees your keys.</p></details>
+    <details class="reveal"><summary>Does anything get sent to a server?</summary><p>Agent Hub itself sends nothing anywhere: there's no account, analytics or update check. The agents you run talk to their own services as usual. The phone remote is served from your Mac and only answers phones you've paired.</p></details>
+    <details class="reveal"><summary>How do agent teams talk to each other?</summary><p>Every agent Agent Hub starts gets a small <code>agenthub</code> command. A lead can only reach the subagents you connected to it on the Flow canvas, and a subagent can only send back answers, never give its lead orders. Calls go through a private socket on your Mac.</p></details>
+    <details class="reveal"><summary>Can I add a tool that isn't listed?</summary><p>Yes. Pick <b>Custom CLI</b> when you add an agent and enter the command to run. It gets its own terminal and can join teams like any other agent.</p></details>
+    <details class="reveal"><summary>Is this made by OpenAI, Anthropic, Google or GitHub?</summary><p>No. Agent Hub is an independent open-source project and isn't affiliated with or endorsed by any of them. Codex, Claude Code, Antigravity and Copilot are trademarks of their owners.</p></details>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#"><img src="assets/icon.png" alt="">agent<b>hub</b></a>
+    <span>MIT licensed · terminal by SwiftTerm · phone terminal by xterm.js</span>
+    <div class="r">
+      <a class="js-repo" href="#">source</a>
+      <a class="js-releases" href="#">releases</a>
+      <a class="js-issues" href="#">report a bug</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+// Work out the GitHub repo from the Pages address (name.github.io/repo),
+// so the links work without editing. Set REPO by hand for a custom domain.
+var REPO = "";
+(function () {
+  var h = location.hostname, m = h.match(/^([^.]+)\.github\.io$/i);
+  if (!REPO && m) {
+    var first = location.pathname.split("/").filter(Boolean)[0];
+    REPO = m[1] + "/" + (first || (m[1] + ".github.io"));
+  }
+  if (!REPO) return;
+  var base = "https://github.com/" + REPO;
+  var set = function (sel, url) { document.querySelectorAll(sel).forEach(function (a) { a.href = url; }); };
+  set(".js-repo", base);
+  set(".js-releases", base + "/releases/latest");
+  set(".js-issues", base + "/issues");
+  set(".js-download", base + "/releases/latest/download/Agent-Hub.zip");
+  document.querySelectorAll(".js-clone").forEach(function (e) { e.textContent = base + ".git"; });
+})();
+
+// Fade sections in as they scroll into view.
+(function () {
+  var els = document.querySelectorAll(".reveal");
+  if (!("IntersectionObserver" in window)) { els.forEach(function (e) { e.classList.add("in"); }); return; }
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+  }, { threshold: 0.12 });
+  els.forEach(function (e) { io.observe(e); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# build output (./build.sh)
+build/
+*.zip
+.DS_Store
+release/
